@@ -20,12 +20,21 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Achar o projeto
+      - name: Achar o projeto (ou extrair o zip)
         id: proj
         run: |
-          f=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n1)
+          acha() { find . -name settings.gradle.kts -not -path "./.git/*" -not -path "./_zip/*/.git/*" | head -n1; }
+          f=$(acha)
           if [ -z "$f" ]; then
-            echo "::error::Nao achei o settings.gradle.kts. Envie TODOS os arquivos do zip para o repositorio."
+            z=$(find . -iname "*.zip" -not -path "./.git/*" | head -n1)
+            if [ -n "$z" ]; then
+              echo "Extraindo $z ..."
+              mkdir -p _zip && unzip -q -o "$z" -d _zip
+              f=$(acha)
+            fi
+          fi
+          if [ -z "$f" ]; then
+            echo "::error::Nao achei o projeto. Envie o PadLauncher.zip para o repositorio (Add file > Upload files)."
             echo "Arquivos encontrados no repositorio:"
             find . -not -path "./.git/*" | head -n 80
             exit 1
