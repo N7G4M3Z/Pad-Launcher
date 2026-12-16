@@ -35,18 +35,28 @@ jobs:
           fi
           if [ -z "$f" ]; then
             echo "::error::Nao achei o projeto. Envie o PadLauncher.zip para o repositorio (Add file > Upload files)."
-            echo "Arquivos encontrados no repositorio:"
             find . -not -path "./.git/*" | head -n 80
             exit 1
           fi
           d=$(dirname "$f")
           echo "dir=$d" >> "$GITHUB_OUTPUT"
           echo "Projeto encontrado em: $d"
-          ls -la "$d"
 
       - name: Compilar APK
         working-directory: ${{ steps.proj.outputs.dir }}
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Mostrar o erro no resumo
+        if: failure()
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          if [ -f build.log ]; then
+            msg=$( (grep -E "^e: |^ERROR:|error: |\* What went wrong" -A2 build.log || tail -n 30 build.log) | head -n 40 \
+              | sed -E 's#file://[^ ]*/app/src/main/java/##' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Erro na compilacao::$msg"
+          fi
 
       - uses: actions/upload-artifact@v5
         with:
